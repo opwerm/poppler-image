@@ -27,7 +27,11 @@ Pin the digest (`@sha256:…`) for anything that matters. There is no `latest` t
 
 Packages: each release has `.deb`, `.rpm` and `.tar.zst` files. They hold `pdftotext` and
 `pdfinfo`, install to `/opt/opwerm-pdftotext/` and do not touch your distribution's
-`poppler-utils`. The data directory is compiled in, so unpack the archive in `/opt`:
+`poppler-utils`. The packages carry no package signature: check the attestation (below),
+then tell the tool to accept them, for example `rpm -i --nosignature` or
+`dnf install --nogpgcheck`.
+
+The data directory is compiled in, so unpack the archive in `/opt`:
 
 ```sh
 tar --zstd -xf opwerm-pdftotext-26.12.0-r1-linux-amd64.tar.zst -C /opt
