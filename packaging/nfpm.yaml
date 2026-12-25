@@ -1,0 +1,21 @@
+# The package keeps to its own directory, so it lives next to the distribution's
+# poppler-utils and replaces nothing.
+name: opwerm-pdftotext
+arch: ${NFPM_ARCH}
+platform: linux
+version: ${NFPM_VERSION}
+version_schema: none
+release: ${NFPM_RELEASE}
+section: text
+priority: optional
+maintainer: opwerm <opwerm@users.noreply.github.com>
+vendor: opwerm
+homepage: https://github.com/opwerm/poppler-image
+license: GPL-2.0-only OR GPL-3.0-only
+description: |
+  Statically linked pdftotext and pdfinfo from Poppler, built from upstream source.
+  Installed in /opt/opwerm-pdftotext. Source: see share/licenses/NOTICE.
+contents:
+  - src: /out/root/opt/opwerm-pdftotext
+    dst: /opt/opwerm-pdftotext
+    type: tree

@@ -1,0 +1,42 @@
+name: watch
+
+# Weekly: is there a newer Poppler, or a known vulnerability in something we link in?
+# A failure of this workflow is the message.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # renovate: datasource=docker depName=anchore/grype
+  GRYPE_IMAGE: anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77
+
+jobs:
+  poppler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh scripts/check-upstream.sh
+
+  vulnerabilities:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan what is linked in
+        run: |
+          sh scripts/sbom.sh ./versions.env master any >sbom.cdx.json
+          docker run --rm -v "$PWD:/w:ro" "$GRYPE_IMAGE" \
+            sbom:/w/sbom.cdx.json --config /w/.grype.yaml --fail-on low ||
+            {
+              echo "::error::grype found a known vulnerability in a linked library (table above). Update it, or explain it in .grype.yaml."
+              exit 1
+            }

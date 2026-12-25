@@ -1,0 +1,15 @@
+opwerm/poppler-image @RELEASE@
+
+pdftotext (and pdfinfo, in the archive and packages) from Poppler, statically linked.
+The binaries as a whole are distributed under the GNU General Public License,
+version 2 or version 3, at your choice (SPDX: GPL-2.0-only OR GPL-3.0-only).
+There is NO WARRANTY.
+
+Licences of everything that is linked in are in the directories next to this file.
+
+The complete corresponding source of this release is at both places:
+  https://github.com/opwerm/poppler-image/releases/tag/@RELEASE@
+  ghcr.io/opwerm/poppler-image-source:@RELEASE@
+If you give these binaries to someone else, give them the source too.
+
+This software is based in part on the work of the FreeType Team (https://freetype.org).

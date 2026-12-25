@@ -1,0 +1,40 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "docker:pinDigests"],
+  "customDatasources": {
+    "poppler": {
+      "defaultRegistryUrlTemplate": "https://poppler.freedesktop.org/",
+      "format": "html"
+    }
+  },
+  "customManagers": [
+    {
+      "description": "Versions in versions.env. The checksum next to each one needs a person.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^versions\\.env$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?(?: versioning=(?<versioning>\\S+))?\\n[A-Z_]+=(?<currentValue>\\S+)"
+      ]
+    },
+    {
+      "description": "The scanner image of the weekly check.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/watch\\.yaml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*[A-Z_]+: [^:\\s]+:(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "matchDatasources": ["custom.poppler"],
+      "extractVersion": "poppler-(?<version>\\d+\\.\\d+\\.\\d+)\\.tar\\.xz$"
+    },
+    {
+      "matchFileNames": ["versions.env"],
+      "prBodyNotes": [
+        "The build fails until the checksum (and for Alpine packages the aports commit and APKBUILD checksum) in `versions.env` is updated too. Run `scripts/verify-upstream.sh` and see README.md, \"How a new version is made\"."
+      ]
+    }
+  ]
+}

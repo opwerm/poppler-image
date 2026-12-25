@@ -1,0 +1,109 @@
+#!/bin/sh
+# Downloads the complete corresponding source into a directory and verifies it.
+# Runs inside the Alpine builder. Usage: fetch-sources.sh <versions.env> <out-dir>
+set -eu
+
+. "$1"
+out=$2
+work=$(mktemp -d)
+mkdir -p "$out"
+
+# get <file> <sha256> <url> [mirror...]
+get() {
+	file=$1
+	sum=$2
+	shift 2
+	for url in "$@"; do
+		for try in 1 2 3; do
+			if wget -q -T 60 -O "$out/$file" "$url"; then
+				if echo "$sum  $out/$file" | sha256sum -c -s; then
+					echo "ok: $file from $url"
+					return 0
+				fi
+				echo "WRONG CHECKSUM: $file from $url" >&2
+				break
+			fi
+			echo "download failed (try $try): $url" >&2
+			sleep 5
+		done
+		rm -f "$out/$file"
+	done
+	echo "cannot get $file" >&2
+	return 1
+}
+
+distfiles="https://distfiles.alpinelinux.org/distfiles/$ALPINE_BRANCH"
+
+get "poppler-$POPPLER_VERSION.tar.xz" "$POPPLER_SHA256" \
+	"https://poppler.freedesktop.org/poppler-$POPPLER_VERSION.tar.xz"
+get "poppler-data-$POPPLER_DATA_VERSION.tar.gz" "$POPPLER_DATA_SHA256" \
+	"https://poppler.freedesktop.org/poppler-data-$POPPLER_DATA_VERSION.tar.gz"
+get "zlib-$ZLIB_VERSION.tar.xz" "$ZLIB_SHA256" \
+	"https://zlib.net/zlib-$ZLIB_VERSION.tar.xz" \
+	"https://zlib.net/fossils/zlib-$ZLIB_VERSION.tar.xz" \
+	"https://github.com/madler/zlib/releases/download/v$ZLIB_VERSION/zlib-$ZLIB_VERSION.tar.xz"
+get "brotli-$BROTLI_VERSION.tar.gz" "$BROTLI_SHA256" \
+	"https://github.com/google/brotli/archive/refs/tags/v$BROTLI_VERSION.tar.gz"
+get "freetype-$FREETYPE_VERSION.tar.xz" "$FREETYPE_SHA256" \
+	"https://download.savannah.gnu.org/releases/freetype/freetype-$FREETYPE_VERSION.tar.xz" \
+	"https://downloads.sourceforge.net/project/freetype/freetype2/$FREETYPE_VERSION/freetype-$FREETYPE_VERSION.tar.xz"
+
+# Toolchain runtime: the Alpine recipe (APKBUILD and patches) and the upstream tarball.
+# alpine <name> <apk-version> <commit> <apkbuild-sha256> [mirror-base-of-the-tarball...]
+alpine() {
+	name=$1
+	version=$2
+	commit=$3
+	sum=$4
+	shift 4
+	# The archive GitLab makes is not byte-stable, so it is not pinned itself:
+	# the APKBUILD is, and it holds the checksum of every other file.
+	url="https://gitlab.alpinelinux.org/alpine/aports/-/archive/$commit/a.tar.gz?path=main/$name"
+	wget -q -T 120 -O "$work/aports.tar.gz" "$url" ||
+		{ sleep 30 && wget -q -T 120 -O "$work/aports.tar.gz" "$url"; }
+	rm -rf "$work/x" "$work/recipe"
+	mkdir -p "$work/x" "$work/recipe/$name"
+	tar -xzf "$work/aports.tar.gz" -C "$work/x"
+	dir=$(echo "$work"/x/*/main/"$name")
+	echo "$sum  $dir/APKBUILD" | sha256sum -c -s || {
+		echo "APKBUILD of $name at $commit does not match versions.env" >&2
+		exit 1
+	}
+	cp "$dir/APKBUILD" "$work/recipe/$name/"
+	sed -n '/^sha512sums="/,/^"/p' "$dir/APKBUILD" | grep '  ' >"$work/sums"
+	while read -r hash file; do
+		if [ -f "$dir/$file" ]; then
+			echo "$hash  $dir/$file" | sha512sum -c -s
+			cp "$dir/$file" "$work/recipe/$name/"
+			continue
+		fi
+		# A tarball that the recipe downloads: take it from upstream or Alpine's mirror.
+		ok=
+		for base in "$@" "$distfiles"; do
+			if wget -q -T 300 -O "$out/$file" "$base/$file" &&
+				echo "$hash  $out/$file" | sha512sum -c -s; then
+				echo "ok: $file from $base"
+				ok=1
+				break
+			fi
+			rm -f "$out/$file"
+		done
+		[ -n "$ok" ] || {
+			echo "cannot get $file" >&2
+			exit 1
+		}
+	done <"$work/sums"
+	tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$work/recipe" -cf - "$name" |
+		gzip -n >"$out/alpine-recipe-$name-$version.tar.gz"
+}
+
+alpine musl "$MUSL_APK" "$MUSL_APORTS_COMMIT" "$MUSL_APKBUILD_SHA256" \
+	"https://musl.libc.org/releases"
+alpine gcc "$GCC_APK" "$GCC_APORTS_COMMIT" "$GCC_APKBUILD_SHA256" \
+	"https://ftpmirror.gnu.org/gcc/gcc-${GCC_APK%-r*}" \
+	"https://ftp.gnu.org/gnu/gcc/gcc-${GCC_APK%-r*}"
+# Alpine's mirror only: upstream's tag archive has another file name in its URL.
+alpine fortify-headers "$FORTIFY_APK" "$FORTIFY_APORTS_COMMIT" "$FORTIFY_APKBUILD_SHA256"
+
+rm -rf "$work"
+ls -l "$out"

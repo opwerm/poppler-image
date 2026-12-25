@@ -1,0 +1,18 @@
+# Findings that were looked at. Each needs a reason; remove it when it stops applying.
+ignore:
+  # musl: the database knows only the upstream version 1.2.6. The library we link is
+  # Alpine's 1.2.6-r7, whose recipe (in the source of each release) patches these.
+  - vulnerability: CVE-2026-6042
+    package:
+      name: musl
+      version: 1.2.6
+  - vulnerability: CVE-2026-40200
+    package:
+      name: musl
+      version: 1.2.6
+  # gcc: a stack protector flaw on AArch64 (dynamic-sized locals), fixed upstream in
+  # 2023, before GCC 15; the database has no version range for it.
+  - vulnerability: CVE-2023-4039
+    package:
+      name: gcc
+      version: 15.2.0
