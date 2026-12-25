@@ -201,8 +201,9 @@ def version_test(image, pdfdir):
         if line.startswith("POPPLER_VERSION="):
             want = line.split("=", 1)[1]
     r = docker_run(image, pdfdir, ["-v"])
-    first = r.stderr.decode().split("\n")[0]
-    check("version output", first == f"pdftotext version {want}", first)
+    said = r.stderr.decode()
+    # Docker may print its own warning first (an emulated platform).
+    check("version output", f"pdftotext version {want}" in said.split("\n"), said)
 
 
 def release_tests(release, dist, pdfdir, tmp):

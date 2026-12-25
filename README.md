@@ -50,7 +50,7 @@ gh attestation verify opwerm-pdftotext-26.12.0-r1-linux-amd64.deb --repo opwerm/
 
 Poppler and `poppler-data` are the upstream release archives, pinned by SHA-256 in
 [`versions.env`](versions.env). Their signatures were checked when they were pinned, with
-the release key that the Poppler front page names (Albert Astals Cid),
+the release key that the Poppler front page names,
 `CA262C6C83DE4D2FB28A332A3A6A4DB839EAA6D7`. zlib, FreeType, musl and GCC were checked the
 same way; the key of each is in `versions.env`. Brotli publishes no signature, so only its
 checksum is pinned. `scripts/verify-upstream.sh` repeats all of it.

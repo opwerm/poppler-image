@@ -1,13 +1,14 @@
 #!/bin/sh
 # Builds everything for this machine's architecture into dist/.
 # Usage: scripts/build.sh [release]      release is like v26.12.0-r1
-# Environment: BUILDER (a buildx builder of type docker-container), JOBS.
+# Environment: BUILDER (a buildx builder of type docker-container), JOBS,
+# ARCH (another architecture than this machine's, under emulation).
 set -eu
 
 cd "$(dirname "$0")/.."
 . ./versions.env
 release=${1:-v$POPPLER_VERSION-r0}
-arch=$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
+arch=${ARCH:-$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')}
 revision=$(git rev-parse HEAD 2>/dev/null || echo unknown)
 SOURCE_DATE_EPOCH=$(git log -1 --format=%ct 2>/dev/null || echo 0)
 export SOURCE_DATE_EPOCH
