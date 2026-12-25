@@ -2,7 +2,7 @@
 # Pushes an OCI layout entry under a tag, and never changes what a tag already holds.
 # Usage: push.sh <oci-source> <repository> <tag> <digest>
 #   oci-source: oci:<dir>:<name> or oci-archive:<file>
-# Uses skopeo, which must be logged in. Environment: SKOPEO_FLAGS (for tests).
+# Uses skopeo, which must be logged in.
 set -eu
 
 source=$1
@@ -13,8 +13,7 @@ want=$4
 # Any other error than "there is no such thing" stops the script.
 remote_digest() {
 	tmp=$(mktemp -d)
-	# shellcheck disable=SC2086
-	if skopeo inspect ${SKOPEO_FLAGS:-} --raw "docker://$image" >"$tmp/raw" 2>"$tmp/err"; then
+	if skopeo inspect --raw "docker://$image" >"$tmp/raw" 2>"$tmp/err"; then
 		sum=$(sha256sum "$tmp/raw")
 		echo "sha256:${sum%% *}"
 	elif ! grep -qiE "manifest unknown|name unknown" "$tmp/err"; then
@@ -35,8 +34,7 @@ if [ -n "$have" ]; then
 	echo "Make the next release (-r<n+1>) instead." >&2
 	exit 1
 fi
-# shellcheck disable=SC2086
-skopeo copy ${SKOPEO_FLAGS:-} --all --preserve-digests "$source" "docker://$image"
+skopeo copy --all --preserve-digests "$source" "docker://$image"
 have=$(remote_digest)
 [ "$have" = "$want" ] || {
 	echo "$image is $have after the push, expected $want" >&2

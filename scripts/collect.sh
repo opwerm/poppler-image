@@ -26,6 +26,8 @@ cd /build
 put poppler poppler-"$POPPLER_VERSION"/COPYING poppler-"$POPPLER_VERSION"/COPYING3 \
 	poppler-"$POPPLER_VERSION"/README-XPDF poppler-"$POPPLER_VERSION"/README.md \
 	poppler-"$POPPLER_VERSION"/AUTHORS
+# README-XPDF asks to pass the manual pages on with the binaries, too.
+put poppler poppler-"$POPPLER_VERSION"/utils/pdftotext.1 poppler-"$POPPLER_VERSION"/utils/pdfinfo.1
 put poppler-data poppler-data-"$POPPLER_DATA_VERSION"/COPYING*
 put zlib zlib-"$ZLIB_VERSION"/LICENSE
 put brotli brotli-"$BROTLI_VERSION"/LICENSE
