@@ -48,6 +48,16 @@ get "freetype-$FREETYPE_VERSION.tar.xz" "$FREETYPE_SHA256" \
 	"https://download.savannah.gnu.org/releases/freetype/freetype-$FREETYPE_VERSION.tar.xz" \
 	"https://downloads.sourceforge.net/project/freetype/freetype2/$FREETYPE_VERSION/freetype-$FREETYPE_VERSION.tar.xz"
 
+# fetch <file> <url>, for files that are checked by the caller
+fetch() {
+	for try in 1 2 3; do
+		wget -q -T 60 -O "$1" "$2" && return 0
+		echo "download failed (try $try): $2" >&2
+		sleep 5
+	done
+	return 1
+}
+
 # Toolchain runtime: the Alpine recipe (APKBUILD and patches) and the upstream tarball.
 # alpine <name> <apk-version> <commit> <apkbuild-sha256> [mirror-base-of-the-tarball...]
 alpine() {
@@ -56,27 +66,31 @@ alpine() {
 	commit=$3
 	sum=$4
 	shift 4
-	# The archive GitLab makes is not byte-stable, so it is not pinned itself:
-	# the APKBUILD is, and it holds the checksum of every other file.
-	url="https://gitlab.alpinelinux.org/alpine/aports/-/archive/$commit/a.tar.gz?path=main/$name"
-	wget -q -T 120 -O "$work/aports.tar.gz" "$url" ||
-		{ sleep 30 && wget -q -T 120 -O "$work/aports.tar.gz" "$url"; }
-	rm -rf "$work/x" "$work/recipe"
-	mkdir -p "$work/x" "$work/recipe/$name"
-	tar -xzf "$work/aports.tar.gz" -C "$work/x"
-	dir=$(echo "$work"/x/*/main/"$name")
+	# From Alpine's own mirror on GitHub: its GitLab refuses GitHub's runners.
+	# The pinned APKBUILD holds the checksum of every other file.
+	mirror="https://raw.githubusercontent.com/alpinelinux/aports/$commit/main/$name"
+	rm -rf "$work/recipe"
+	mkdir -p "$work/recipe/$name"
+	dir=$work/recipe/$name
+	fetch "$dir/APKBUILD" "$mirror/APKBUILD"
 	echo "$sum  $dir/APKBUILD" | sha256sum -c -s || {
 		echo "APKBUILD of $name at $commit does not match versions.env" >&2
 		exit 1
 	}
-	cp "$dir/APKBUILD" "$work/recipe/$name/"
 	sed -n '/^sha512sums="/,/^"/p' "$dir/APKBUILD" | grep '  ' >"$work/sums"
 	while read -r hash file; do
-		if [ -f "$dir/$file" ]; then
-			echo "$hash  $dir/$file" | sha512sum -c -s
-			cp "$dir/$file" "$work/recipe/$name/"
+		# Patches and small files lie beside the recipe; only tarballs come from elsewhere.
+		case "$file" in
+		*.tar.*) ;;
+		*)
+			fetch "$dir/$file" "$mirror/$file"
+			echo "$hash  $dir/$file" | sha512sum -c -s || {
+				echo "WRONG CHECKSUM: $file of $name" >&2
+				exit 1
+			}
 			continue
-		fi
+			;;
+		esac
 		# A tarball that the recipe downloads: take it from upstream or Alpine's mirror.
 		ok=
 		for base in "$@" "$distfiles"; do

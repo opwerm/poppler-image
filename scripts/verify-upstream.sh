@@ -65,7 +65,7 @@ docker run --rm "$base" sh -euc '
 ' | while read -r pkg version commit; do
 	name=${pkg#P:}
 	name=${name%-dev}
-	sum=$(curl -fsSL --retry 3 "https://gitlab.alpinelinux.org/alpine/aports/-/raw/$commit/main/$name/APKBUILD" | sha256sum)
+	sum=$(curl -fsSL --retry 3 "https://raw.githubusercontent.com/alpinelinux/aports/$commit/main/$name/APKBUILD" | sha256sum)
 	echo "$name $version $commit ${sum%% *}"
 done
 
