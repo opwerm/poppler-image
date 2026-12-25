@@ -8,13 +8,19 @@ out=$2
 work=$(mktemp -d)
 mkdir -p "$out"
 
+# A busy server answers 503 for a minute or two: wait 5, 20, 45 and 80 seconds, then give up.
+tries="1 2 3 4 5"
+pause() {
+	[ "$1" = 5 ] || sleep $((5 * $1 * $1))
+}
+
 # get <file> <sha256> <url> [mirror...]
 get() {
 	file=$1
 	sum=$2
 	shift 2
 	for url in "$@"; do
-		for try in 1 2 3; do
+		for try in $tries; do
 			if wget -q -T 60 -O "$out/$file" "$url"; then
 				if echo "$sum  $out/$file" | sha256sum -c -s; then
 					echo "ok: $file from $url"
@@ -24,7 +30,7 @@ get() {
 				break
 			fi
 			echo "download failed (try $try): $url" >&2
-			sleep 5
+			pause "$try"
 		done
 		rm -f "$out/$file"
 	done
@@ -50,10 +56,10 @@ get "freetype-$FREETYPE_VERSION.tar.xz" "$FREETYPE_SHA256" \
 
 # fetch <file> <url>, for files that are checked by the caller
 fetch() {
-	for try in 1 2 3; do
+	for try in $tries; do
 		wget -q -T 60 -O "$1" "$2" && return 0
 		echo "download failed (try $try): $2" >&2
-		sleep 5
+		pause "$try"
 	done
 	return 1
 }
@@ -94,13 +100,17 @@ alpine() {
 		# A tarball that the recipe downloads: take it from upstream or Alpine's mirror.
 		ok=
 		for base in "$@" "$distfiles"; do
-			if wget -q -T 300 -O "$out/$file" "$base/$file" &&
-				echo "$hash  $out/$file" | sha512sum -c -s; then
-				echo "ok: $file from $base"
-				ok=1
-				break
-			fi
-			rm -f "$out/$file"
+			for try in 1 2; do
+				if wget -q -T 300 -O "$out/$file" "$base/$file" &&
+					echo "$hash  $out/$file" | sha512sum -c -s; then
+					echo "ok: $file from $base"
+					ok=1
+					break 2
+				fi
+				echo "download failed (try $try): $base/$file" >&2
+				rm -f "$out/$file"
+				sleep 5
+			done
 		done
 		[ -n "$ok" ] || {
 			echo "cannot get $file" >&2
